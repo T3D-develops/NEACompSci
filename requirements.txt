@@ -1,0 +1,13 @@
+# Core (needed to run the modules and tests)
+numpy
+
+# Interface (needed to launch the GUI: python main.py)
+PySide6
+
+# Geospatial + imagery (needed once real scenes are processed)
+pyproj          # reproject to British National Grid (AreaOfInterest.to_working_crs)
+geopandas       # read .shp/.gpkg/.geojson area files (AreaOfInterest.from_file)
+rasterio        # read satellite bands (Catalogue.read_band)
+
+# Note: searching the Sentinel-2 and Landsat catalogues uses urllib from the
+# standard library, so no HTTP package is required for that.
