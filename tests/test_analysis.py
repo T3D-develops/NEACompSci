@@ -255,7 +255,7 @@ class TestMinimumMappingUnit(unittest.TestCase):
 
 class TestEndToEnd(unittest.TestCase):
     def test_synthetic_burn(self):
-        # 20 x 20 healthy scene; a 6 x 6 burn and one noisy burnt pixel afterwards.
+        # 20 x 20 healthy scene; a 6 x 6 burn and one noisy burn pixel.
         pre = make_stack(np.full((20, 20), 0.4), np.full((20, 20), 0.1))
         nir_post = np.full((20, 20), 0.4)
         swir_post = np.full((20, 20), 0.1)

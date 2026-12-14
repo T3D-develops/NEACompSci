@@ -27,7 +27,7 @@ class SceneRecord:
     scene_id: str
     sensor: str
     tile: str | None
-    acq_date: str  # ISO date, e.g. "2025-07-14"
+    acq_date: str  # ISO date
     cloud_pct: float | None
     path: str | None = None  # local file once downloaded
     provenance: dict = field(default_factory=dict)
@@ -188,7 +188,7 @@ class LandsatCatalogue(Catalogue):
         | (1 << 4)  # cloud shadow
         | (1 << 5)  # snow
         | (1 << 7)  # water
-    )
+    ) # 6 skipped for clear
 
     def valid_mask(self, qa_pixel: np.ndarray) -> np.ndarray:
         """Valid where no bad QA_PIXEL bit is set."""
