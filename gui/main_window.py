@@ -31,7 +31,7 @@ from catalogue import CatalogueError
 from config import Config
 from gui.new_assessment import AssessmentRequest, NewAssessmentPanel
 from pipeline import AssessmentResult, Cancelled, Pipeline
-from report import DISCLAIMER, ReportError, class_image
+from report import ReportError, class_image
 from stack import ProcessingError
 
 
@@ -182,10 +182,6 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         outer = QVBoxLayout(central)
-        banner = QLabel(f"⚠ {DISCLAIMER}")
-        banner.setStyleSheet("background: #fff3b0; color: #5c4700; padding: 6px; "
-                             "border: 1px solid #e0c200; font-weight: 600;")
-        outer.addWidget(banner)
 
         splitter = QSplitter(Qt.Horizontal)
         self.form = NewAssessmentPanel()
