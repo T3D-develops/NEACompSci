@@ -18,6 +18,10 @@ def _default_cache_dir() -> str:
     return str(Path.home() / "BurnAnalysis" / "images")
 
 
+def _default_output_dir() -> str:
+    return str(Path.home() / "BurnAnalysis" / "reports")
+
+
 # USGS dNBR class boundaries (Design 8).
 DEFAULT_CLASS_BOUNDS = [-0.5, -0.25, -0.1, 0.1, 0.27, 0.44, 0.66, 1.3]
 
@@ -32,6 +36,7 @@ class Config:
     resample_order: str = "aggregate_20m"  # or "upsample_10m"
     cache_dir: str = field(default_factory=_default_cache_dir)
     cache_cap_gb: float = 100.0
+    output_dir: str = field(default_factory=_default_output_dir)
     copernicus_user: str = ""  # Sentinel-2
     usgs_user: str = ""  # Landsat
 

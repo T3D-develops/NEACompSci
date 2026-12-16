@@ -6,6 +6,7 @@ and to_working_crs import their geospatial libraries only when used.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import validation
@@ -13,6 +14,42 @@ import validation
 # British National Grid (Design 8).
 WORKING_CRS = "EPSG:27700"
 WGS84 = "EPSG:4326"
+
+
+@dataclass(frozen=True)
+class Grid:
+    """A raster grid in British National Grid. Pixel (0, 0) is the top-left corner."""
+
+    west: float  # easting of the left edge, metres
+    north: float  # northing of the top edge, metres
+    width: int  # columns
+    height: int  # rows
+    resolution: float  # pixel size, metres
+    crs: str = WORKING_CRS
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return (self.height, self.width)
+
+    @property
+    def transform(self):
+        """Affine transform for rasterio. Needs rasterio."""
+        from rasterio.transform import from_origin  # type: ignore
+
+        return from_origin(self.west, self.north, self.resolution, self.resolution)
+
+    def key(self) -> str:
+        """Short text that identifies the grid, used in cache keys."""
+        return f"{int(self.west)}_{int(self.north)}_{self.width}x{self.height}_{self.resolution:g}m"
+
+    def to_list(self) -> list[float]:
+        return [self.west, self.north, self.width, self.height, self.resolution]
+
+    @classmethod
+    def from_list(cls, values) -> "Grid":
+        west, north, width, height, resolution = [float(v) for v in values]
+        return cls(west=west, north=north, width=int(width), height=int(height),
+                   resolution=resolution)
 
 
 @dataclass
@@ -74,9 +111,24 @@ class AreaOfInterest:
                 "(pip install pyproj)."
             )
         transformer = Transformer.from_crs(WGS84, WORKING_CRS, always_xy=True)
-        min_e, min_n = transformer.transform(self.west, self.south)
-        max_e, max_n = transformer.transform(self.east, self.north)
-        return (min_e, min_n, max_e, max_n)
+        # A lat/lon box is not square in BNG, so all four corners are used.
+        eastings, northings = [], []
+        for lon in (self.west, self.east):
+            for lat in (self.south, self.north):
+                e, n = transformer.transform(lon, lat)
+                eastings.append(e)
+                northings.append(n)
+        return (min(eastings), min(northings), max(eastings), max(northings))
+
+    def working_grid(self, resolution: float) -> "Grid":
+        """The one grid every scene is aligned to (Design 7.3), snapped to whole pixels."""
+        min_e, min_n, max_e, max_n = self.to_working_crs()
+        west = math.floor(min_e / resolution) * resolution
+        north = math.ceil(max_n / resolution) * resolution
+        width = math.ceil((max_e - west) / resolution)
+        height = math.ceil((north - min_n) / resolution)
+        return Grid(west=west, north=north, width=width, height=height,
+                    resolution=resolution)
 
     def stac_bbox(self) -> list[float]:
         """Bounding box as [west, south, east, north] for a STAC search."""
