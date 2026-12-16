@@ -2,22 +2,21 @@
 
 The New assessment form is on the left and the results on the right. The
 assessment runs in a QThread so the window stays responsive; the status bar
-names the current step and has a Cancel button.
+names the current step and has a Cancel button. The severity map is in the PDF
+report, not on screen.
 """
 
 from __future__ import annotations
 
 import os
 
-import numpy as np
 from PySide6.QtCore import QThread, QUrl, Qt, Signal
-from PySide6.QtGui import QDesktopServices, QImage, QPixmap
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -31,7 +30,7 @@ from catalogue import CatalogueError
 from config import Config
 from gui.new_assessment import AssessmentRequest, NewAssessmentPanel
 from pipeline import AssessmentResult, Cancelled, Pipeline
-from report import ReportError, class_image
+from report import ReportError
 from stack import ProcessingError
 
 
@@ -89,7 +88,7 @@ def _fill(table: QTableWidget, rows: list[list[str]]) -> None:
 
 
 class ResultsPanel(QWidget):
-    """Verdict, severity map, area table and recovery table."""
+    """Verdict, area table and recovery table."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -105,9 +104,6 @@ class ResultsPanel(QWidget):
         self.images.setStyleSheet("color: grey;")
         self.images.setWordWrap(True)
         layout.addWidget(self.images)
-        self.map = QLabel()
-        self.map.setAlignment(Qt.AlignCenter)
-        layout.addWidget(self.map)
         self.areas = _table(["Severity class", "Hectares", "+/- ha", "Share of burnt"])
         layout.addWidget(self.areas)
         self.recovery_title = QLabel("Recovery relative to the control area")
@@ -126,7 +122,7 @@ class ResultsPanel(QWidget):
         self.clear()
 
     def clear(self) -> None:
-        for widget in (self.map, self.areas, self.recovery_title, self.recovery,
+        for widget in (self.areas, self.recovery_title, self.recovery,
                        self.recovery_note, self.open_folder):
             widget.setVisible(False)
 
@@ -138,13 +134,6 @@ class ResultsPanel(QWidget):
             f"After-fire image: {result.post_record.sensor}, {result.post_record.acq_date}. "
             f"Before-fire image(s): {', '.join(result.baseline.dates)}."
         )
-
-        rgb = (class_image(result.classes) * 255).astype(np.uint8)
-        height, width, _ = rgb.shape
-        image = QImage(rgb.tobytes(), width, height, 3 * width, QImage.Format_RGB888).copy()
-        self.map.setPixmap(QPixmap.fromImage(image).scaled(
-            520, 520, Qt.KeepAspectRatio, Qt.FastTransformation))
-        self.map.setVisible(True)
 
         _fill(self.areas, [
             [row.name, f"{row.hectares:,.1f}", f"{row.uncertainty:,.1f}",
@@ -196,19 +185,15 @@ class MainWindow(QMainWindow):
         outer.addWidget(splitter, 1)
         self.setCentralWidget(central)
 
-        # Status bar: step name, progress, Cancel.
+        # Status bar: step name and Cancel.
         status = QWidget()
         row = QHBoxLayout(status)
         row.setContentsMargins(0, 0, 0, 0)
         self.stage = QLabel("Ready.")
-        self.bar = QProgressBar()
-        self.bar.setRange(0, 7)
-        self.bar.setFixedWidth(220)
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.setEnabled(False)
         self.cancel_button.clicked.connect(self.cancel)
         row.addWidget(self.stage, 1)
-        row.addWidget(self.bar)
         row.addWidget(self.cancel_button)
         self.statusBar().addPermanentWidget(status, 1)
 
@@ -236,17 +221,13 @@ class MainWindow(QMainWindow):
             self.cancel_button.setEnabled(False)
 
     def on_progress(self, step: int, total: int, message: str) -> None:
-        self.bar.setRange(0, total)
-        self.bar.setValue(step - 1)
         self.stage.setText(f"Step {step} of {total} · {message}")
 
     def on_finished(self, result: AssessmentResult) -> None:
-        self.bar.setValue(self.bar.maximum())
         self.stage.setText("Finished · all steps complete")
         self.results.show_result(result)
 
     def on_failed(self, message: str) -> None:
-        self.bar.setValue(0)
         self.stage.setText("Stopped.")
         self.results.verdict.setText(message)
         self.results.verdict.setStyleSheet("font-size: 14px; color: #b00020;")
