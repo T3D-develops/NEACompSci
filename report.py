@@ -19,28 +19,9 @@ from severity import CLASS_NAMES, NO_DATA
 
 DISCLAIMER = "Not real-time. Not the sole basis for an operational decision."
 
-# Published USGS burn severity colours (Design 10.1). Unburnt is left unshaded.
-CLASS_COLOURS = {
-    0: "#7a8737", 1: "#acbe4d", 2: "#f4f4f4", 3: "#fff70b",
-    4: "#ffaf38", 5: "#ff641b", 6: "#a41fd6", NO_DATA: "#bdbdbd",
-}
-
 
 class ReportError(RuntimeError):
     """Raised when a report would be missing a source or uncertainty."""
-
-
-def _hex_to_rgb(colour: str) -> tuple[float, float, float]:
-    colour = colour.lstrip("#")
-    return tuple(int(colour[i:i + 2], 16) / 255.0 for i in (0, 2, 4))  # type: ignore
-
-
-def class_image(classes: np.ndarray) -> np.ndarray:
-    """RGB image of a class raster in the published colours."""
-    image = np.zeros(classes.shape + (3,), dtype=np.float32)
-    for value, colour in CLASS_COLOURS.items():
-        image[classes == value] = _hex_to_rgb(colour)
-    return image
 
 
 class ReportBuilder:
@@ -114,35 +95,23 @@ class ReportBuilder:
         return paths
 
     def build_pdf(self, result) -> str:
-        """PDF with the disclaimer, map, area table, provenance and recovery curve."""
+        """PDF with the disclaimer, area table, provenance and recovery curve."""
         from matplotlib.backends.backend_pdf import PdfPages  # type: ignore
         from matplotlib.figure import Figure  # type: ignore
-        from matplotlib.patches import Patch  # type: ignore
 
         path = self._path("report.pdf")
-        grid = result.grid
-        extent = [grid.west / 1000, (grid.west + grid.width * grid.resolution) / 1000,
-                  (grid.north - grid.height * grid.resolution) / 1000, grid.north / 1000]
         with PdfPages(path) as pdf:
-            # Page 1: map and area table.
+            # Page 1: verdict and area table.
             fig = Figure(figsize=(8.27, 11.69))
             fig.text(0.5, 0.965, "Wildfire burn severity report", ha="center",
                      fontsize=16, weight="bold")
             fig.text(0.5, 0.94, DISCLAIMER, ha="center", fontsize=10, color="#8a6d00",
                      bbox={"facecolor": "#fff3b0", "edgecolor": "#e0c200"})
             fig.text(0.5, 0.915, result.verdict, ha="center", fontsize=11)
-
-            ax = fig.add_axes([0.08, 0.47, 0.84, 0.42])
-            ax.imshow(class_image(result.classes), extent=extent, interpolation="nearest")
-            ax.set_xlabel("Easting (km, British National Grid)")
-            ax.set_ylabel("Northing (km)")
             prov = self.provenance
-            ax.set_title(f"After-fire image: {prov['post_fire_sensor']} {prov['post_fire_date']}  |  "
-                         f"Before-fire: {', '.join(prov['baseline_dates'])}", fontsize=8)
-            handles = [Patch(color=CLASS_COLOURS[v], label=f"{v} {CLASS_NAMES[v]}")
-                       for v in (6, 5, 4, 3, 2, 1, 0)]
-            ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.0, 1.0), fontsize=7,
-                      title="Burn severity (USGS)", title_fontsize=7)
+            fig.text(0.5, 0.89, f"After-fire image: {prov['post_fire_sensor']} "
+                     f"{prov['post_fire_date']}  |  Before-fire: "
+                     f"{', '.join(prov['baseline_dates'])}", ha="center", fontsize=8)
 
             lines = [f"{'Class':<16}{'Hectares':>12}{'+/- ha':>10}{'Share':>9}"]
             for row in result.summary:
@@ -152,10 +121,10 @@ class ReportBuilder:
             lines.append("")
             lines.append("Uncertainty: dNBR +/- 0.08 for each class (residual haze); "
                          "boundary pixels x pixel area / 2 for the total.")
-            fig.text(0.08, 0.43, "\n".join(lines), family="monospace", fontsize=8, va="top")
+            fig.text(0.08, 0.85, "\n".join(lines), family="monospace", fontsize=8, va="top")
 
             prov_lines = [f"{key}: {value}" for key, value in prov.items()]
-            fig.text(0.08, 0.17, "Provenance\n" + "\n".join(prov_lines),
+            fig.text(0.08, 0.70, "Provenance\n" + "\n".join(prov_lines),
                      fontsize=6.5, va="top", wrap=True)
             pdf.savefig(fig)
 
